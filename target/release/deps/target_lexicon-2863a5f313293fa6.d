@@ -1,0 +1,15 @@
+e:\qured\target\release\deps\target_lexicon-2863a5f313293fa6.d: C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\lib.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\data_model.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\host.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\parse_error.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\targets.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\triple.rs e:\qured\target\release\build\target-lexicon-ad328be7fce307da\out/host.rs
+
+e:\qured\target\release\deps\libtarget_lexicon-2863a5f313293fa6.rlib: C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\lib.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\data_model.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\host.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\parse_error.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\targets.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\triple.rs e:\qured\target\release\build\target-lexicon-ad328be7fce307da\out/host.rs
+
+e:\qured\target\release\deps\libtarget_lexicon-2863a5f313293fa6.rmeta: C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\lib.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\data_model.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\host.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\parse_error.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\targets.rs C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\triple.rs e:\qured\target\release\build\target-lexicon-ad328be7fce307da\out/host.rs
+
+C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\lib.rs:
+C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\data_model.rs:
+C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\host.rs:
+C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\parse_error.rs:
+C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\targets.rs:
+C:\Users\pc\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\target-lexicon-0.12.16\src\triple.rs:
+e:\qured\target\release\build\target-lexicon-ad328be7fce307da\out/host.rs:
+
+# env-dep:OUT_DIR=e:\\qured\\target\\release\\build\\target-lexicon-ad328be7fce307da\\out

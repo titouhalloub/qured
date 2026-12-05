@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - SFT Quantum Platform</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .admin-header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1rem 0;
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #f7fafc;
+        }
+
+        .admin-nav {
+            display: flex;
+            gap: 30px;
+        }
+
+        .admin-nav a {
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .admin-nav a:hover,
+        .admin-nav a.active {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .admin-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .page-subtitle {
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 30px;
+        }
+
+        .search-bar {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .search-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .users-table {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .table-header {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 60px 200px 1fr 150px 150px 120px;
+            gap: 20px;
+            font-weight: bold;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .user-row {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 60px 200px 1fr 150px 150px 120px;
+            gap: 20px;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background 0.3s ease;
+        }
+
+        .user-row:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .user-email {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .user-stats {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .provider-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .provider-replit {
+            background: rgba(86, 204, 242, 0.2);
+            color: #56ccf2;
+        }
+
+        .provider-google {
+            background: rgba(66, 133, 244, 0.2);
+            color: #4285f4;
+        }
+
+        .user-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #5a67d8;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #e53e3e;
+            color: white;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            margin-top: 30px;
+            gap: 10px;
+        }
+
+        .pagination a {
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            transition: background 0.3s ease;
+        }
+
+        .pagination a:hover,
+        .pagination a.active {
+            background: #5a67d8;
+        }
+
+        @media (max-width: 768px) {
+            .table-header,
+            .user-row {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .admin-nav {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="admin-header">
+        <div class="header-container">
+            <div class="admin-logo">🔧 SFT Admin</div>
+            <nav class="admin-nav">
+                <a href="/admin">Dashboard</a>
+                <a href="/admin/users" class="active">Users</a>
+                <a href="/admin/workloads">Workloads</a>
+                <a href="/admin/analytics">Analytics</a>
+                <a href="/admin/settings">Settings</a>
+                <a href="/">← Back to Platform</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="admin-container">
+        <h1 class="page-title">User Management</h1>
+        <p class="page-subtitle">Manage users, view activity, and handle support requests</p>
+
+        <div class="search-bar">
+            <form method="GET">
+                <input type="text" class="search-input" name="search" 
+                       placeholder="Search users by name or email..." 
+                       value="{{ search }}">
+            </form>
+        </div>
+
+        <div class="users-table">
+            <div class="table-header">
+                <div>Avatar</div>
+                <div>User Info</div>
+                <div>Stats</div>
+                <div>Provider</div>
+                <div>Joined</div>
+                <div>Actions</div>
+            </div>
+
+            {% for user in users.items %}
+            <div class="user-row">
+                <div>
+                    <img class="user-avatar" 
+                         src="{{ user.profile_image_url or '/static/default-avatar.png' }}" 
+                         alt="Avatar">
+                </div>
+                <div class="user-info">
+                    <div class="user-name">{{ user.get_full_name() }}</div>
+                    <div class="user-email">{{ user.email or 'No email' }}</div>
+                </div>
+                <div class="user-stats">
+                    {{ user.total_simulations }} simulations<br>
+                    {{ user.workloads|length }} workloads
+                </div>
+                <div>
+                    <span class="provider-badge provider-{{ user.auth_provider or 'replit' }}">
+                        {{ (user.auth_provider or 'replit').title() }}
+                    </span>
+                </div>
+                <div>{{ user.created_at.strftime('%Y-%m-%d') }}</div>
+                <div class="user-actions">
+                    <button class="btn-small btn-primary" onclick="viewUser('{{ user.id }}')">
+                        View
+                    </button>
+                    <button class="btn-small btn-danger" onclick="toggleUser('{{ user.id }}')">
+                        Toggle
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if users.pages > 1 %}
+        <div class="pagination">
+            {% if users.has_prev %}
+                <a href="{{ url_for('admin.admin_users', page=users.prev_num, search=search) }}">← Previous</a>
+            {% endif %}
+            
+            {% for page_num in users.iter_pages() %}
+                {% if page_num %}
+                    {% if page_num != users.page %}
+                        <a href="{{ url_for('admin.admin_users', page=page_num, search=search) }}">{{ page_num }}</a>
+                    {% else %}
+                        <a href="#" class="active">{{ page_num }}</a>
+                    {% endif %}
+                {% else %}
+                    <span>...</span>
+                {% endif %}
+            {% endfor %}
+            
+            {% if users.has_next %}
+                <a href="{{ url_for('admin.admin_users', page=users.next_num, search=search) }}">Next →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function viewUser(userId) {
+            // Open user details modal or page
+            alert(`View user details for: ${userId}`);
+        }
+
+        function toggleUser(userId) {
+            if (confirm('Toggle user status?')) {
+                fetch(`/admin/api/users/${userId}/toggle-status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        location.reload();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+RZZ_ANGLES
+Total RZZ: 1917
+Unique vals: 1
+Angles: [-1.5707963268]
+All +/-pi/2: True
+U_GATES
+Total u: 3890
+Non-Clifford u: 3880
+TRANSITIONS
+U<->RZZ transitions: 0

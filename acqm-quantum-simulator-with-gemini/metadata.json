@@ -1,0 +1,5 @@
+{
+  "name": "ACQM Quantum Simulator with Gemini",
+  "description": "A high-performance quantum circuit simulator capable of discovering hidden peaks, enhanced with Gemini AI for circuit generation, analysis, and result interpretation.",
+  "requestFramePermissions": []
+}

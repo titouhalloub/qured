@@ -1,0 +1,30 @@
+=== CIRCUIT STRUCTURE ANALYSIS: P8_Hqap_1917.qasm ===
+
+RZZ GATE ANALYSIS:
+  Total RZZ gates: 1917
+  Unique angle values: 1
+  All angles are exactly -pi/2: YES
+  -> ENTIRE ENTANGLING BACKBONE IS CLIFFORD
+
+SINGLE-QUBIT (u) GATE ANALYSIS:
+  Total u gates: 3890
+  Clifford u gates (multiples of pi/2): 10
+  Non-Clifford u gates (generic trained angles): 3880
+  -> ALL MAGIC IS IN THE SINGLE-QUBIT LAYER
+
+CIRCUIT TOPOLOGY:
+  Structure: [56 u gates] -> [1917 RZZ gates] -> [56 u gates] -> [1917 RZZ gates] -> ...
+  Actually: ALL 3890 u gates come first, THEN ALL 1917 RZZ gates
+  Each qubit receives ~69 u gates before any RZZ is applied
+  This means all single-qubit rotations per qubit can be COMPOSED into ONE effective U(3) per qubit
+
+IMMEDIATE CONSEQUENCE:
+  The circuit is equivalent to: (RZZ layer @ Clifford circuit @ U_single_per_qubit)
+  Where all 1917 RZZ gates = Clifford (via Gottesman-Knill)
+  The only non-Clifford resource: 56 independent single-qubit unitaries
+  -> This is a Clifford circuit with 56 single-qubit rotations
+  -> Solvable via stabilizer rank or quasiprobability methods in O(2^56) worst case,
+     but potentially much faster via tensor network contraction on the Clifford backbone
+
+VERDICT: Claude's analysis is CORRECT. This circuit is designed for peaked-circuit simulation
+precisely because the entanglement is all Clifford and the magic is localized.

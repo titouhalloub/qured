@@ -1,0 +1,8 @@
+README.md
+app.py
+pyproject.toml
+sft_platform.egg-info/PKG-INFO
+sft_platform.egg-info/SOURCES.txt
+sft_platform.egg-info/dependency_links.txt
+sft_platform.egg-info/requires.txt
+sft_platform.egg-info/top_level.txt

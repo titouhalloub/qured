@@ -1,0 +1,148 @@
+[Transpile] Reduced 2310 gates → 1050 gates
+[Hybrid Engine] Probing all 28 qubits to find hidden bitstring...
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z0
+[PPS Scout] Step 500/1050: 23959 paths, top: 0.455461 * Y0
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.303790 * Z0
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 0: Final Expectation <Z_0> = 0.172409
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z1
+[PPS Scout] Step 500/1050: 16532 paths, top: 0.487976 * Y1
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.229195 * Z0X1
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 1: Final Expectation <Z_1> = -0.223021
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z2
+[PPS Scout] Step 500/1050: 11566 paths, top: 0.464696 * Y2
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.155356 * Y2Y3
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 2: Final Expectation <Z_2> = -0.125927
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z3
+[PPS Scout] Step 500/1050: 51842 paths, top: 0.268208 * Y2Z3Z4
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.118748 * Y3
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 3: Final Expectation <Z_3> = -0.174603
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z4
+[PPS Scout] Step 500/1050: 21550 paths, top: 0.312592 * Z4X5
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.178646 * X3Y4
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 4: Final Expectation <Z_4> = 1.040443
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z5
+[PPS Scout] Step 500/1050: 200000 paths, top: 0.233737 * Z4Y5X6
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.150950 * Z4Z5Z6
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 5: Final Expectation <Z_5> = 0.648112
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z6
+[PPS Scout] Step 500/1050: 196574 paths, top: 0.229380 * X6
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.132579 * Y5X6
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 6: Final Expectation <Z_6> = 0.326760
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z7
+[PPS Scout] Step 500/1050: 107644 paths, top: 0.473829 * X7
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.182780 * Y7Y8Y9
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 7: Final Expectation <Z_7> = 0.213327
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z8
+[PPS Scout] Step 500/1050: 37065 paths, top: 0.443303 * Y8
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.272223 * X8Y9
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 8: Final Expectation <Z_8> = 0.423185
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z9
+[PPS Scout] Step 500/1050: 18276 paths, top: 0.329411 * Z8Z9Z10
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.214877 * Z8Z9Y10
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 9: Final Expectation <Z_9> = -0.162559
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z10
+[PPS Scout] Step 500/1050: 44935 paths, top: 0.260223 * Y10
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.179144 * Z8Z9Y10
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 10: Final Expectation <Z_10> = 0.833611
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z11
+[PPS Scout] Step 500/1050: 97615 paths, top: 0.229122 * Z10X11Z12
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.161684 * Y10Z11
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 11: Final Expectation <Z_11> = 0.146174
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z12
+[PPS Scout] Step 500/1050: 200000 paths, top: 0.423409 * Y12
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.305169 * X12
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 12: Final Expectation <Z_12> = -0.796367
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z13
+[PPS Scout] Step 500/1050: 94922 paths, top: 0.481435 * Y13
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.217454 * Y13
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 13: Final Expectation <Z_13> = -0.575326
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z14
+[PPS Scout] Step 500/1050: 29464 paths, top: 0.552187 * Y14X15
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.196509 * X14X15
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 14: Final Expectation <Z_14> = 0.036130
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z15
+[PPS Scout] Step 500/1050: 9025 paths, top: 0.699869 * X15
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.207968 * Y15Z16
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 15: Final Expectation <Z_15> = -0.305218
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z16
+[PPS Scout] Step 500/1050: 18662 paths, top: 0.273002 * X15X16
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.235280 * Y15Y16X17
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 16: Final Expectation <Z_16> = 0.567665
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z17
+[PPS Scout] Step 500/1050: 40838 paths, top: 0.316477 * Y17Y18
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.197380 * Z17X18
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 17: Final Expectation <Z_17> = -0.199405
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z18
+[PPS Scout] Step 500/1050: 51155 paths, top: 0.311915 * Y18
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.229224 * Y18
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 18: Final Expectation <Z_18> = -0.317327
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z19
+[PPS Scout] Step 500/1050: 24830 paths, top: 0.368895 * X19
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.228162 * Z18Z19
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 19: Final Expectation <Z_19> = -0.252219
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z20
+[PPS Scout] Step 500/1050: 73187 paths, top: 0.226063 * X19Y20
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.158457 * Y18Z19
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 20: Final Expectation <Z_20> = -0.552000
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z21
+[PPS Scout] Step 500/1050: 31459 paths, top: 0.359590 * X20Z21X22
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.202730 * Z19Z20
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 21: Final Expectation <Z_21> = 0.314946
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z22
+[PPS Scout] Step 500/1050: 67074 paths, top: 0.391095 * X22
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.160699 * Z22
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 22: Final Expectation <Z_22> = -0.002293
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z23
+[PPS Scout] Step 500/1050: 200000 paths, top: 0.237375 * X23
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.126736 * X23Z24
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 23: Final Expectation <Z_23> = 0.097346
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z24
+[PPS Scout] Step 500/1050: 33052 paths, top: 0.418767 * Z24Z25
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.169502 * Z23X24
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 24: Final Expectation <Z_24> = -0.534306
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z25
+[PPS Scout] Step 500/1050: 24090 paths, top: 0.239524 * Z24X25Z26
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.166820 * Z25
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 25: Final Expectation <Z_25> = 2.431093
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z26
+[PPS Scout] Step 500/1050: 19325 paths, top: 0.615119 * Z26
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.416063 * Z26
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 26: Final Expectation <Z_26> = -0.175981
+[PPS Scout] Step 1/1050: 1 paths, top: 1.000000 * Z27
+[PPS Scout] Step 500/1050: 88068 paths, top: 0.345776 * X27
+[PPS Scout] Step 1000/1050: 200000 paths, top: 0.243379 * Y26Z27
+[PPS Scout] Backward evolution complete.
+[Hybrid Engine] Qubit 27: Final Expectation <Z_27> = 0.011059
+=== P2 Pauli Path Simulation (28 qubits, 2310 gates) ===
+Running PPS Scout with FIND_BITSTRING...
+
+Elapsed: 1564.5s
+Recovered bitstring: 0111000001001101011110101010
+Length: 28 bits

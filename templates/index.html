@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SFT Quantum Computing Platform</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/monokai.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .panel h2 {
+            color: #5a67d8;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+        
+        .circuit-builder {
+            margin-bottom: 20px;
+        }
+        
+        .gate-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .gate-btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            background: #5a67d8;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .gate-btn:hover {
+            background: #4c51bf;
+            transform: translateY(-2px);
+        }
+        
+        .qubit-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .control-group label {
+            font-size: 0.9em;
+            color: #666;
+            font-weight: bold;
+        }
+        
+        .control-group input, .control-group select {
+            padding: 8px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .qubit-select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .qubit-select:hover {
+            border-color: #4299e1;
+        }
+        
+        .qubit-select:focus {
+            border-color: #3182ce;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.1);
+        }
+        
+        .circuit-display {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            min-height: 100px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        
+        .circuit-step {
+            background: #edf2f7;
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 6px;
+            border-left: 4px solid #5a67d8;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .simulate-btn {
+            background: #48bb78;
+            color: white;
+        }
+        
+        .simulate-btn:hover {
+            background: #38a169;
+        }
+        
+        .clear-btn {
+            background: #f56565;
+            color: white;
+        }
+        
+        .clear-btn:hover {
+            background: #e53e3e;
+        }
+        
+        .results-panel {
+            grid-column: 1 / -1;
+        }
+        
+        .results-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        
+        .state-info {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+        }
+        
+        .state-vector {
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .probability-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .results-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌌 SFT Quantum Computing Platform</h1>
+            <p>Structural Factor Theory Implementation - IVQ Foundation</p>
+            <div id="backendStatus" style="margin-top: 10px; padding: 10px; border-radius: 5px; background: rgba(255,255,255,0.1); color: white;">
+                <span id="backendIndicator">Loading platform status...</span>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="panel">
+                <h2>🔧 Quantum Circuit Builder</h2>
+                
+                <div class="circuit-builder">
+                    <div class="qubit-controls">
+                        <div class="control-group">
+                            <label>Number of Qubits:</label>
+                            <input type="number" id="numQubits" value="4" min="1" max="10">
+                        </div>
+                    </div>
+                    
+                    <div class="gate-buttons">
+                        <h4>Single Qubit Gates</h4>
+                        <button class="gate-btn" onclick="addGate('H')">Hadamard (H)</button>
+                        <button class="gate-btn" onclick="addGate('X')">Pauli-X</button>
+                        <button class="gate-btn" onclick="addGate('Y')">Pauli-Y</button>
+                        <button class="gate-btn" onclick="addGate('Z')">Pauli-Z</button>
+                        
+                        <h4>Two Qubit Gates</h4>
+                        <button class="gate-btn" onclick="addGate('CNOT')">CNOT</button>
+                        <button class="gate-btn" onclick="addGate('CX')">CX</button>
+                        <button class="gate-btn" onclick="addGate('CZ')">CZ</button>
+                        <button class="gate-btn" onclick="addGate('SWAP')">SWAP</button>
+                        
+                        <h4>Three Qubit Gates</h4>
+                        <button class="gate-btn" onclick="addGate('CCZ')">CCZ</button>
+                        <button class="gate-btn" onclick="addGate('TOFFOLI')">Toffoli</button>
+                    </div>
+                    
+                    <div id="gateControls" style="display: none; margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px; border: 2px dashed #cbd5e0;">
+                        <h4 id="gateSelectionTitle">Configure Gate Parameters</h4>
+                        <div class="qubit-controls">
+                            <div class="control-group" id="targetQubitGroup">
+                                <label for="targetQubit">🎯 Target Qubit:</label>
+                                <select id="targetQubit" class="qubit-select">
+                                    <option value="0">q0</option>
+                                    <option value="1">q1</option>
+                                    <option value="2">q2</option>
+                                    <option value="3">q3</option>
+                                </select>
+                            </div>
+                            <div class="control-group" id="controlQubitGroup" style="display: none;">
+                                <label for="controlQubit">🎮 Control Qubit:</label>
+                                <select id="controlQubit" class="qubit-select">
+                                    <option value="0">q0</option>
+                                    <option value="1">q1</option>
+                                    <option value="2">q2</option>
+                                    <option value="3">q3</option>
+                                </select>
+                            </div>
+                            <div class="control-group" id="control2QubitGroup" style="display: none;">
+                                <label for="control2Qubit">🎮 Control Qubit 2:</label>
+                                <select id="control2Qubit" class="qubit-select">
+                                    <option value="0">q0</option>
+                                    <option value="1">q1</option>
+                                    <option value="2">q2</option>
+                                    <option value="3">q3</option>
+                                </select>
+                            </div>
+                            <div class="control-group" id="qubit1Group" style="display: none;">
+                                <label for="qubit1">🔄 First Qubit:</label>
+                                <select id="qubit1" class="qubit-select">
+                                    <option value="0">q0</option>
+                                    <option value="1">q1</option>
+                                    <option value="2">q2</option>
+                                    <option value="3">q3</option>
+                                </select>
+                            </div>
+                            <div class="control-group" id="qubit2Group" style="display: none;">
+                                <label for="qubit2">🔄 Second Qubit:</label>
+                                <select id="qubit2" class="qubit-select">
+                                    <option value="0">q0</option>
+                                    <option value="1">q1</option>
+                                    <option value="2">q2</option>
+                                    <option value="3">q3</option>
+                                </select>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <button class="gate-btn" onclick="confirmGate()">✅ Add Gate to Circuit</button>
+                                <button class="gate-btn clear-btn" onclick="cancelGate()">❌ Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="circuit-display" id="circuitDisplay">
+                    <p><em>Circuit will appear here...</em></p>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="action-btn simulate-btn" onclick="runSimulation()">🚀 Run Simulation</button>
+                    <button class="action-btn simulate-btn" onclick="runGroverSearch()">🔍 Grover Search</button>
+                    <button class="action-btn clear-btn" onclick="clearCircuit()">🗑️ Clear Circuit</button>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>💻 Code Editor</h2>
+                <textarea id="codeEditor" placeholder="# Python quantum code will be generated here...
+# You can also write custom quantum algorithms
+
+from sft_quantum import QuantumSimulator
+
+# Example:
+# simulator = QuantumSimulator(2)
+# simulator.apply_hadamard(0)
+# simulator.apply_cnot(0, 1)
+# results = simulator.measure()
+"></textarea>
+            </div>
+        </div>
+        
+        <div class="panel results-panel" id="resultsPanel" style="display: none;">
+            <h2>📊 Simulation Results</h2>
+            <div class="results-content">
+                <div>
+                    <h3>Measurement Probabilities</h3>
+                    <div class="chart-container">
+                        <canvas id="probabilityChart"></canvas>
+                    </div>
+                </div>
+                <div>
+                    <h3>Quantum State Information</h3>
+                    <div class="state-info">
+                        <h4>State Vector</h4>
+                        <div class="state-vector" id="stateVector"></div>
+                        <h4>Measurement Probabilities</h4>
+                        <div id="probabilityList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let circuit = [];
+        let currentGateType = '';
+        let editor;
+        
+        // Initialize CodeMirror and check platform status
+        document.addEventListener('DOMContentLoaded', function() {
+            editor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+                mode: 'python',
+                theme: 'monokai',
+                lineNumbers: true,
+                autoCloseBrackets: true,
+                matchBrackets: true
+            });
+            
+            updateQubitOptions();
+            checkPlatformStatus();
+        });
+        
+        async function checkPlatformStatus() {
+            try {
+                const response = await fetch('/api/platform/info');
+                const info = await response.json();
+                const indicator = document.getElementById('backendIndicator');
+                
+                if (info.rust_backend_available) {
+                    indicator.innerHTML = `✓ SFT Rust Backend Active - Symbolic & Analytical Engine Ready`;
+                    indicator.style.background = 'rgba(72, 187, 120, 0.8)';
+                } else {
+                    indicator.innerHTML = `⚠ Fallback Mode - NumPy Backend (Limited Features)`;
+                    indicator.style.background = 'rgba(245, 101, 101, 0.8)';
+                }
+            } catch (error) {
+                document.getElementById('backendIndicator').innerHTML = `❌ Platform Status Unknown`;
+            }
+        }
+        
+        function updateQubitOptions() {
+            const numQubits = parseInt(document.getElementById('numQubits').value);
+            const selects = ['targetQubit', 'controlQubit', 'control2Qubit', 'qubit1', 'qubit2'];
+            
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                select.innerHTML = '';
+                for (let i = 0; i < numQubits; i++) {
+                    select.innerHTML += `<option value="${i}">q${i}</option>`;
+                }
+            });
+        }
+        
+        document.getElementById('numQubits').addEventListener('change', updateQubitOptions);
+        
+        function addGate(gateType) {
+            currentGateType = gateType;
+            const controls = document.getElementById('gateControls');
+            const title = document.getElementById('gateSelectionTitle');
+            
+            // Hide all groups first
+            document.getElementById('targetQubitGroup').style.display = 'none';
+            document.getElementById('controlQubitGroup').style.display = 'none';
+            document.getElementById('control2QubitGroup').style.display = 'none';
+            document.getElementById('qubit1Group').style.display = 'none';
+            document.getElementById('qubit2Group').style.display = 'none';
+            
+            // Show appropriate controls and set title based on gate type
+            if (['H', 'X', 'Y', 'Z'].includes(gateType)) {
+                // Single qubit gates
+                title.textContent = `Configure ${gateType} Gate - Select Target Qubit`;
+                document.getElementById('targetQubitGroup').style.display = 'block';
+            } else if (['CNOT', 'CX', 'CZ'].includes(gateType)) {
+                // Two qubit gates with control/target
+                title.textContent = `Configure ${gateType} Gate - Select Control and Target Qubits`;
+                document.getElementById('controlQubitGroup').style.display = 'block';
+                document.getElementById('targetQubitGroup').style.display = 'block';
+            } else if (gateType === 'SWAP') {
+                // SWAP gate uses two qubits
+                title.textContent = `Configure SWAP Gate - Select Two Qubits to Swap`;
+                document.getElementById('qubit1Group').style.display = 'block';
+                document.getElementById('qubit2Group').style.display = 'block';
+            } else if (['CCZ', 'TOFFOLI'].includes(gateType)) {
+                // Three qubit gates
+                title.textContent = `Configure ${gateType} Gate - Select Two Control Qubits and One Target`;
+                document.getElementById('controlQubitGroup').style.display = 'block';
+                document.getElementById('control2QubitGroup').style.display = 'block';
+                document.getElementById('targetQubitGroup').style.display = 'block';
+            }
+            
+            controls.style.display = 'block';
+        }
+        
+        function confirmGate() {
+            let gate = { type: currentGateType };
+            
+            // Validate and construct gate based on type
+            if (['H', 'X', 'Y', 'Z'].includes(currentGateType)) {
+                // Single qubit gates
+                gate.qubit = parseInt(document.getElementById('targetQubit').value);
+            } else if (['CNOT', 'CX', 'CZ'].includes(currentGateType)) {
+                // Two qubit gates with control/target
+                const control = parseInt(document.getElementById('controlQubit').value);
+                const target = parseInt(document.getElementById('targetQubit').value);
+                
+                if (control === target) {
+                    alert('Control and target qubits must be different!');
+                    return;
+                }
+                
+                gate.control = control;
+                gate.target = target;
+            } else if (currentGateType === 'SWAP') {
+                // SWAP gate
+                const qubit1 = parseInt(document.getElementById('qubit1').value);
+                const qubit2 = parseInt(document.getElementById('qubit2').value);
+                
+                if (qubit1 === qubit2) {
+                    alert('Qubits must be different for SWAP gate!');
+                    return;
+                }
+                
+                gate.qubit1 = qubit1;
+                gate.qubit2 = qubit2;
+            } else if (['CCZ', 'TOFFOLI'].includes(currentGateType)) {
+                // Three qubit gates
+                const control1 = parseInt(document.getElementById('controlQubit').value);
+                const control2 = parseInt(document.getElementById('control2Qubit').value);
+                const target = parseInt(document.getElementById('targetQubit').value);
+                
+                if (control1 === control2 || control1 === target || control2 === target) {
+                    alert('All qubits must be different for three-qubit gates!');
+                    return;
+                }
+                
+                gate.control1 = control1;
+                gate.control2 = control2;
+                gate.target = target;
+            }
+            
+            circuit.push(gate);
+            updateCircuitDisplay();
+            generateCode();
+            cancelGate();
+        }
+        
+        function cancelGate() {
+            document.getElementById('gateControls').style.display = 'none';
+            currentGateType = '';
+        }
+        
+        function updateCircuitDisplay() {
+            const display = document.getElementById('circuitDisplay');
+            if (circuit.length === 0) {
+                display.innerHTML = '<p><em>Circuit will appear here...</em></p>';
+                return;
+            }
+            
+            let html = '';
+            circuit.forEach((gate, index) => {
+                let gateDescription = '';
+                
+                if (['H', 'X', 'Y', 'Z'].includes(gate.type)) {
+                    gateDescription = `${gate.type} on q${gate.qubit}`;
+                } else if (['CNOT', 'CX', 'CZ'].includes(gate.type)) {
+                    gateDescription = `${gate.type} (Control: q${gate.control}, Target: q${gate.target})`;
+                } else if (gate.type === 'SWAP') {
+                    gateDescription = `SWAP (q${gate.qubit1} ↔ q${gate.qubit2})`;
+                } else if (['CCZ', 'TOFFOLI'].includes(gate.type)) {
+                    gateDescription = `${gate.type} (Control1: q${gate.control1}, Control2: q${gate.control2}, Target: q${gate.target})`;
+                }
+                
+                html += `<div class="circuit-step">Step ${index + 1}: ${gateDescription}</div>`;
+            });
+            
+            display.innerHTML = html;
+        }
+        
+        function generateCode() {
+            const numQubits = document.getElementById('numQubits').value;
+            let code = `# Generated Quantum Circuit\nfrom sft_quantum import QuantumSimulator\n\n`;
+            code += `simulator = QuantumSimulator(${numQubits})\n\n`;
+            
+            circuit.forEach(gate => {
+                if (gate.type === 'H') {
+                    code += `simulator.apply_hadamard(${gate.qubit})\n`;
+                } else if (gate.type === 'X') {
+                    code += `simulator.apply_pauli_x(${gate.qubit})\n`;
+                } else if (gate.type === 'Y') {
+                    code += `simulator.apply_pauli_y(${gate.qubit})\n`;
+                } else if (gate.type === 'Z') {
+                    code += `simulator.apply_pauli_z(${gate.qubit})\n`;
+                } else if (['CNOT', 'CX'].includes(gate.type)) {
+                    code += `simulator.apply_cnot(${gate.control}, ${gate.target})\n`;
+                } else if (gate.type === 'CZ') {
+                    code += `simulator.apply_cz(${gate.control}, ${gate.target})\n`;
+                } else if (gate.type === 'SWAP') {
+                    code += `simulator.apply_swap(${gate.qubit1}, ${gate.qubit2})\n`;
+                } else if (gate.type === 'CCZ') {
+                    code += `simulator.apply_ccz(${gate.control1}, ${gate.control2}, ${gate.target})\n`;
+                } else if (gate.type === 'TOFFOLI') {
+                    code += `simulator.apply_toffoli(${gate.control1}, ${gate.control2}, ${gate.target})\n`;
+                }
+            });
+            
+            code += `\nresults = simulator.measure()\nprint("Measurement probabilities:", results)`;
+            
+            if (editor) {
+                editor.setValue(code);
+            }
+        }
+        
+        function clearCircuit() {
+            circuit = [];
+            updateCircuitDisplay();
+            generateCode();
+            document.getElementById('resultsPanel').style.display = 'none';
+        }
+        
+        async function runSimulation() {
+            const numQubits = parseInt(document.getElementById('numQubits').value);
+            
+            try {
+                const response = await fetch('/api/simulate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        num_qubits: numQubits,
+                        circuit: circuit
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    displayResults(result);
+                } else {
+                    alert('Simulation failed: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error running simulation: ' + error.message);
+            }
+        }
+        
+        async function runGroverSearch() {
+            const numQubits = parseInt(document.getElementById('numQubits').value);
+            const targetState = Math.floor(Math.random() * Math.pow(2, numQubits)); // Random target
+            
+            try {
+                const response = await fetch('/api/algorithms/grover', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        num_qubits: numQubits,
+                        target_state: targetState
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Update circuit display to show Grover's algorithm was executed
+                    const display = document.getElementById('circuitDisplay');
+                    display.innerHTML = `<div class="circuit-step">Grover's Algorithm Executed Analytically</div>
+                                       <div class="circuit-step">Target State: |${targetState.toString(2).padStart(numQubits, '0')}⟩ (${targetState})</div>
+                                       <div class="circuit-step">Execution Method: ${result.result.execution_method || 'SFT Analytical'}</div>`;
+                    
+                    displayResults(result.result);
+                } else {
+                    alert('Grover search failed: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error running Grover search: ' + error.message);
+            }
+        }
+        
+        function displayResults(result) {
+            document.getElementById('resultsPanel').style.display = 'block';
+            
+            // Display probability chart
+            const ctx = document.getElementById('probabilityChart').getContext('2d');
+            const numStates = result.probabilities.length;
+            const numQubits = result.num_qubits || Math.log2(numStates);
+            const labels = [];
+            for (let i = 0; i < numStates; i++) {
+                labels.push('|' + i.toString(2).padStart(numQubits, '0') + '⟩');
+            }
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Probability',
+                        data: result.probabilities,
+                        backgroundColor: 'rgba(90, 103, 216, 0.6)',
+                        borderColor: 'rgba(90, 103, 216, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 1
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `Backend: ${result.backend || 'Unknown'} | Complexity: ${result.computational_complexity || 'N/A'}`
+                        }
+                    }
+                }
+            });
+            
+            // Display state information
+            const stateVector = document.getElementById('stateVector');
+            let stateHtml = '';
+            
+            if (result.state_vector && result.state_vector.real) {
+                // Traditional state vector display
+                for (let i = 0; i < result.state_vector.real.length; i++) {
+                    const real = result.state_vector.real[i].toFixed(4);
+                    const imag = result.state_vector.imag[i].toFixed(4);
+                    const state = i.toString(2).padStart(numQubits, '0');
+                    stateHtml += `|${state}⟩: ${real} + ${imag}i<br>`;
+                }
+            } else if (result.state_info) {
+                // SFT structural state information
+                stateHtml = `<strong>SFT State Descriptor:</strong><br>`;
+                stateHtml += `Type: ${result.state_info.state_type}<br>`;
+                stateHtml += `Entangled: ${result.state_info.is_entangled}<br>`;
+                stateHtml += `Complexity: ${result.state_info.complexity}<br>`;
+                stateHtml += `Operations: ${result.state_info.operation_count}<br>`;
+                
+                if (result.algorithm_recognized) {
+                    stateHtml += `<br><strong>Algorithm:</strong> ${result.algorithm_recognized}<br>`;
+                    stateHtml += `<strong>Method:</strong> ${result.execution_method}<br>`;
+                }
+            } else {
+                stateHtml = `<em>State vector information not available for ${result.backend}</em>`;
+            }
+            
+            stateVector.innerHTML = stateHtml;
+            
+            // Display probability list
+            const probList = document.getElementById('probabilityList');
+            let probHtml = '';
+            for (let i = 0; i < result.probabilities.length; i++) {
+                const state = i.toString(2).padStart(numQubits, '0');
+                const prob = (result.probabilities[i] * 100).toFixed(2);
+                const isSignificant = result.probabilities[i] > 0.01; // Highlight significant probabilities
+                const itemClass = isSignificant ? 'style="background-color: rgba(72, 187, 120, 0.2);"' : '';
+                probHtml += `<div class="probability-item" ${itemClass}><span>|${state}⟩</span><span>${prob}%</span></div>`;
+            }
+            probList.innerHTML = probHtml;
+        }
+    </script>
+</body>
+</html>

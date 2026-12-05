@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Physics Solver - SFT Platform</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4338ca;
+            --secondary: #7c3aed;
+            --success: #059669;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --info: #0284c7;
+            --bg-light: #f8fafc;
+            --bg-white: #ffffff;
+            --text-dark: #1e293b;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0; 
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-light);
+            color: var(--text-dark);
+            line-height: 1.6;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .header p {
+            opacity: 0.9;
+            margin-top: 0.25rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .solver-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .panel {
+            background: var(--bg-white);
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 1.5rem;
+        }
+
+        .panel h3 {
+            color: var(--primary);
+            margin-bottom: 1rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text-dark);
+        }
+
+        .form-select, .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.875rem;
+            transition: border-color 0.2s;
+        }
+
+        .form-select:focus, .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.1);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #3730a3;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--secondary);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #6d28d9;
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .problem-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .problem-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 2px 8px rgba(67, 56, 202, 0.1);
+        }
+
+        .problem-card.selected {
+            border-color: var(--primary);
+            background: rgba(67, 56, 202, 0.05);
+        }
+
+        .problem-title {
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 0.25rem;
+        }
+
+        .problem-description {
+            font-size: 0.875rem;
+            color: var(--text-light);
+            margin-bottom: 0.5rem;
+        }
+
+        .problem-energy {
+            font-size: 0.75rem;
+            color: var(--info);
+            font-family: monospace;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .chart-container {
+            height: 300px;
+            margin-top: 1rem;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-card {
+            background: var(--bg-light);
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-top: 1rem;
+        }
+
+        .status-ready {
+            background: rgba(5, 150, 105, 0.1);
+            color: var(--success);
+        }
+
+        .status-training {
+            background: rgba(217, 119, 6, 0.1);
+            color: var(--warning);
+        }
+
+        .status-complete {
+            background: rgba(67, 56, 202, 0.1);
+            color: var(--primary);
+        }
+
+        .wavefunction-viz {
+            position: relative;
+            background: var(--bg-light);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .loading-spinner {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--border);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: rgba(5, 150, 105, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(5, 150, 105, 0.2);
+        }
+
+        .alert-error {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--danger);
+            border: 1px solid rgba(220, 38, 38, 0.2);
+        }
+
+        @media (max-width: 768px) {
+            .solver-grid, .results-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1>🧠 AI Physics Solver</h1>
+                <p>Neural network variational methods for quantum systems</p>
+            </div>
+            <div>
+                <a href="/" style="color: white; text-decoration: none; padding: 0.5rem 1rem; background: rgba(255,255,255,0.2); border-radius: 8px; font-weight: 500;">← Back to Platform</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="solver-grid">
+            <!-- Control Panel -->
+            <div class="panel">
+                <h3>Problem Selection</h3>
+                <div id="problem-list"></div>
+                
+                <h3 style="margin-top: 2rem;">Solver Method</h3>
+                <div class="form-group">
+                    <label class="form-label">Algorithm</label>
+                    <select id="method-select" class="form-select">
+                        <option value="vqe">Variational Quantum Eigensolver (VQE)</option>
+                        <option value="qaoa">Quantum Approximate Optimization (QAOA)</option>
+                    </select>
+                </div>
+
+                <div id="vqe-params">
+                    <div class="form-group">
+                        <label class="form-label">Training Epochs</label>
+                        <input type="number" id="epochs-input" class="form-input" value="100" min="10" max="500">
+                    </div>
+                </div>
+
+                <div id="qaoa-params" style="display: none;">
+                    <div class="form-group">
+                        <label class="form-label">Problem Size (Nodes)</label>
+                        <input type="number" id="problem-size-input" class="form-input" value="4" min="3" max="8">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">QAOA Layers</label>
+                        <input type="number" id="layers-input" class="form-input" value="2" min="1" max="5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Training Epochs</label>
+                        <input type="number" id="qaoa-epochs-input" class="form-input" value="50" min="10" max="200">
+                    </div>
+                </div>
+
+                <button id="solve-btn" class="btn btn-primary">🚀 Start AI Training</button>
+                <button id="compare-btn" class="btn btn-secondary" style="display: none;">📊 Compare with Analytical</button>
+                
+                <div id="status" class="status-indicator status-ready">Ready to solve</div>
+            </div>
+
+            <!-- Live Training Visualization -->
+            <div class="panel">
+                <h3>Training Progress</h3>
+                <div id="training-loading" class="loading-spinner">
+                    <div class="spinner"></div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="training-chart"></canvas>
+                </div>
+                
+                <div id="training-metrics" class="metrics-grid" style="display: none;">
+                    <div class="metric-card">
+                        <div id="final-energy" class="metric-value">-</div>
+                        <div class="metric-label">Final Energy</div>
+                    </div>
+                    <div class="metric-card">
+                        <div id="training-time" class="metric-value">-</div>
+                        <div class="metric-label">Training Time</div>
+                    </div>
+                    <div class="metric-card">
+                        <div id="epochs-completed" class="metric-value">-</div>
+                        <div class="metric-label">Epochs</div>
+                    </div>
+                    <div class="metric-card">
+                        <div id="error-rate" class="metric-value">-</div>
+                        <div class="metric-label">Error %</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="results-grid">
+            <div class="panel">
+                <h3>Learned Wavefunction</h3>
+                <div class="chart-container">
+                    <canvas id="wavefunction-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Energy Convergence</h3>
+                <div class="chart-container">
+                    <canvas id="convergence-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="alert-container"></div>
+    </div>
+
+    <script>
+        class AIPhysicsSolver {
+            constructor() {
+                this.problems = [];
+                this.selectedProblem = null;
+                this.trainingChart = null;
+                this.wavefunctionChart = null;
+                this.convergenceChart = null;
+                this.isTraining = false;
+                
+                this.initializeUI();
+                this.loadProblems();
+            }
+
+            initializeUI() {
+                document.getElementById('method-select').addEventListener('change', (e) => {
+                    this.toggleMethodParams(e.target.value);
+                });
+
+                document.getElementById('solve-btn').addEventListener('click', () => {
+                    this.startSolving();
+                });
+
+                document.getElementById('compare-btn').addEventListener('click', () => {
+                    this.showComparison();
+                });
+            }
+
+            toggleMethodParams(method) {
+                const vqeParams = document.getElementById('vqe-params');
+                const qaoaParams = document.getElementById('qaoa-params');
+                
+                if (method === 'vqe') {
+                    vqeParams.style.display = 'block';
+                    qaoaParams.style.display = 'none';
+                } else {
+                    vqeParams.style.display = 'none';
+                    qaoaParams.style.display = 'block';
+                }
+            }
+
+            async loadProblems() {
+                try {
+                    const response = await fetch('/api/ai/problems');
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        this.problems = data.problems;
+                        this.renderProblems();
+                    }
+                } catch (error) {
+                    this.showAlert('Failed to load problems', 'error');
+                }
+            }
+
+            renderProblems() {
+                const container = document.getElementById('problem-list');
+                container.innerHTML = '';
+
+                this.problems.forEach((problem, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'problem-card';
+                    if (index === 0) {
+                        card.classList.add('selected');
+                        this.selectedProblem = problem;
+                    }
+
+                    card.innerHTML = `
+                        <div class="problem-title">${problem.name}</div>
+                        <div class="problem-description">${problem.description}</div>
+                        <div class="problem-energy">Ground State Energy: ${problem.true_energy}</div>
+                    `;
+
+                    card.addEventListener('click', () => {
+                        document.querySelectorAll('.problem-card').forEach(c => c.classList.remove('selected'));
+                        card.classList.add('selected');
+                        this.selectedProblem = problem;
+                    });
+
+                    container.appendChild(card);
+                });
+            }
+
+            async startSolving() {
+                if (this.isTraining) return;
+                
+                const method = document.getElementById('method-select').value;
+                const solveBtn = document.getElementById('solve-btn');
+                const status = document.getElementById('status');
+                
+                this.isTraining = true;
+                solveBtn.disabled = true;
+                status.className = 'status-indicator status-training';
+                status.textContent = 'Training AI model...';
+                
+                document.getElementById('training-loading').style.display = 'flex';
+                document.getElementById('training-metrics').style.display = 'none';
+
+                try {
+                    let result;
+                    if (method === 'vqe') {
+                        result = await this.solveVQE();
+                    } else {
+                        result = await this.solveQAOA();
+                    }
+
+                    this.displayResults(result);
+                    this.showAlert('AI training completed successfully!', 'success');
+                    
+                    status.className = 'status-indicator status-complete';
+                    status.textContent = 'Training complete';
+                    document.getElementById('compare-btn').style.display = 'block';
+
+                } catch (error) {
+                    this.showAlert(`Training failed: ${error.message}`, 'error');
+                    status.className = 'status-indicator status-ready';
+                    status.textContent = 'Ready to solve';
+                } finally {
+                    this.isTraining = false;
+                    solveBtn.disabled = false;
+                    document.getElementById('training-loading').style.display = 'none';
+                }
+            }
+
+            async solveVQE() {
+                const epochs = parseInt(document.getElementById('epochs-input').value);
+                
+                const response = await fetch('/api/ai/solve_vqe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        problem: this.selectedProblem.id,
+                        epochs: epochs
+                    })
+                });
+
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.error);
+                }
+
+                return data.result;
+            }
+
+            async solveQAOA() {
+                const problemSize = parseInt(document.getElementById('problem-size-input').value);
+                const layers = parseInt(document.getElementById('layers-input').value);
+                const epochs = parseInt(document.getElementById('qaoa-epochs-input').value);
+
+                const response = await fetch('/api/ai/solve_qaoa', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        problem_size: problemSize,
+                        layers: layers,
+                        epochs: epochs
+                    })
+                });
+
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.error);
+                }
+
+                return data.result;
+            }
+
+            displayResults(result) {
+                // Update metrics
+                document.getElementById('training-metrics').style.display = 'grid';
+                
+                const finalEnergy = result.final_energy || result.final_cost;
+                document.getElementById('final-energy').textContent = finalEnergy.toFixed(6);
+                document.getElementById('training-time').textContent = `${result.training_time.toFixed(2)}s`;
+                document.getElementById('epochs-completed').textContent = result.epochs_completed || result.cost_history.length;
+                
+                // Calculate error rate
+                let errorRate = 0;
+                if (result.problem_config && result.problem_config.true_energy) {
+                    errorRate = Math.abs((finalEnergy - result.problem_config.true_energy) / result.problem_config.true_energy * 100);
+                }
+                document.getElementById('error-rate').textContent = `${errorRate.toFixed(2)}%`;
+
+                // Training progress chart
+                this.createTrainingChart(result);
+                
+                // Wavefunction or probability chart
+                if (result.final_wavefunction) {
+                    this.createWavefunctionChart(result);
+                } else if (result.final_probabilities) {
+                    this.createProbabilityChart(result);
+                }
+
+                // Convergence chart
+                this.createConvergenceChart(result);
+            }
+
+            createTrainingChart(result) {
+                const ctx = document.getElementById('training-chart').getContext('2d');
+                
+                if (this.trainingChart) {
+                    this.trainingChart.destroy();
+                }
+
+                const energyHistory = result.energy_history || result.cost_history;
+                
+                this.trainingChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: energyHistory.map((_, i) => i),
+                        datasets: [{
+                            label: result.energy_history ? 'Energy' : 'Cost',
+                            data: energyHistory,
+                            borderColor: '#4338ca',
+                            backgroundColor: 'rgba(67, 56, 202, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: false },
+                            x: { title: { display: true, text: 'Epoch' }}
+                        },
+                        plugins: {
+                            title: { display: true, text: 'Training Progress' }
+                        }
+                    }
+                });
+            }
+
+            createWavefunctionChart(result) {
+                const ctx = document.getElementById('wavefunction-chart').getContext('2d');
+                
+                if (this.wavefunctionChart) {
+                    this.wavefunctionChart.destroy();
+                }
+
+                const datasets = [{
+                    label: 'AI Learned ψ(x)',
+                    data: result.final_wavefunction,
+                    borderColor: '#7c3aed',
+                    backgroundColor: 'rgba(124, 58, 237, 0.1)',
+                    borderWidth: 2,
+                    fill: true
+                }];
+
+                // Add analytical solution if available
+                if (result.analytical_solution) {
+                    datasets.push({
+                        label: 'Analytical ψ(x)',
+                        data: result.analytical_solution.wavefunction,
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        fill: false
+                    });
+                }
+
+                this.wavefunctionChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: result.x_points.map(x => x.toFixed(2)),
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: { display: true, text: 'Quantum Wavefunction' }
+                        },
+                        scales: {
+                            x: { title: { display: true, text: 'Position x' }},
+                            y: { title: { display: true, text: 'ψ(x)' }}
+                        }
+                    }
+                });
+            }
+
+            createProbabilityChart(result) {
+                const ctx = document.getElementById('wavefunction-chart').getContext('2d');
+                
+                if (this.wavefunctionChart) {
+                    this.wavefunctionChart.destroy();
+                }
+
+                const labels = result.final_probabilities.map((_, i) => 
+                    i.toString(2).padStart(Math.log2(result.final_probabilities.length), '0')
+                );
+
+                this.wavefunctionChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Probability',
+                            data: result.final_probabilities,
+                            backgroundColor: '#7c3aed',
+                            borderColor: '#6d28d9',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: { display: true, text: 'QAOA Solution Probabilities' }
+                        },
+                        scales: {
+                            x: { title: { display: true, text: 'Bit String' }},
+                            y: { title: { display: true, text: 'Probability' }, beginAtZero: true }
+                        }
+                    }
+                });
+            }
+
+            createConvergenceChart(result) {
+                const ctx = document.getElementById('convergence-chart').getContext('2d');
+                
+                if (this.convergenceChart) {
+                    this.convergenceChart.destroy();
+                }
+
+                const variance = result.variance_history || [];
+                
+                this.convergenceChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: variance.map((_, i) => i),
+                        datasets: [{
+                            label: 'Energy Variance',
+                            data: variance,
+                            borderColor: '#d97706',
+                            backgroundColor: 'rgba(217, 119, 6, 0.1)',
+                            borderWidth: 2,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { 
+                                type: 'logarithmic',
+                                title: { display: true, text: 'log(Variance)' }
+                            },
+                            x: { title: { display: true, text: 'Epoch' }}
+                        },
+                        plugins: {
+                            title: { display: true, text: 'Convergence Analysis' }
+                        }
+                    }
+                });
+            }
+
+            showComparison() {
+                // Implementation for detailed comparison view
+                this.showAlert('Comparison view coming soon!', 'success');
+            }
+
+            showAlert(message, type) {
+                const container = document.getElementById('alert-container');
+                const alert = document.createElement('div');
+                alert.className = `alert alert-${type}`;
+                alert.textContent = message;
+                
+                container.appendChild(alert);
+                
+                setTimeout(() => {
+                    alert.remove();
+                }, 5000);
+            }
+        }
+
+        // Initialize the AI solver when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new AIPhysicsSolver();
+        });
+    </script>
+</body>
+</html>

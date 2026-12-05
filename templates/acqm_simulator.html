@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ACQM Simulator + Gemini</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Custom scrollbar for dark theme */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #1f2937; 
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #4b5563; 
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #6b7280; 
+      }
+      .prose {
+        color: #d1d5db;
+        max-width: 65ch;
+      }
+      .prose-invert {
+        color: #d1d5db;
+      }
+    </style>
+</head>
+<body class="bg-gray-950 text-white antialiased">
+    <div id="root"></div>
+
+    <script type="module">
+        // Note: This script has been refactored for performance.
+        import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+        const App = () => {
+          // This is a vanilla JS rewrite of the React component.
+          // We will use a state object to manage the application state.
+          const state = {
+            circuit: `OPENQASM 2.0;
+include "qelib1.inc";
+qreg q[4];
+u(1.57,0,0) q[0];
+u(1.57,0,0) q[1];
+rzz(3.14159) q[0],q[1];
+u(1.57,0,0) q[0];
+u(1.57,0,0) q[1];`,
+            activeTab: 'code',
+            isRunning: false,
+            isPaused: false,
+            progress: 0,
+            discoveredPeak: null,
+            peakAnalysis: [],
+            interferenceStats: {
+              constructive: 0,
+              destructive: 0,
+              interferenceEvents: 0
+            },
+            stats: {
+              totalGates: 0,
+              processedGates: 0,
+              activePaths: 1,
+              maxPaths: 0,
+              memoryUsed: '0 KB',
+              pruningEvents: 0,
+              avgPathWeight: 1.0,
+              validSolutions: 0,
+              interferenceRatio: 0
+            },
+            topPaths: [],
+            log: [],
+            isTraining: false,
+            trainingTarget: '',
+            trainingIters: 100,
+            trainingHistory: [],
+            sftResults: [],
+            heuristicResults: [],
+            isDetecting: false,
+            showGeminiModal: false,
+            geminiMode: 'edit',
+            geminiInput: '',
+            isGeminiLoading: false,
+            geminiResponse: '',
+            apiKey: ''
+          };
+
+          let stopRef = false;
+          // --- State for batched UI updates ---
+          let pendingUpdate = false;
+          let latestStats = {};
+          let latestTopPaths = [];
+          let isHeuristicRunning = false;
+
+          const runSFTScan = async () => {
+            if (state.topPaths.length === 0) {
+              addLog('Error: Run simulation first to get candidates', 'error');
+              return;
+            }
+            
+            state.isDetecting = true;
+            state.sftResults = [];
+            render();
+            addLog('🔍 Starting SFT Detective Scan...', 'info'); // This render is acceptable for a one-off action
+            
+            try {
+              const response = await fetch('/api/acqm/sft_scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  circuit: state.circuit,
+                  candidates: state.topPaths,
+                }),
+              });
+              const data = await response.json();
+              if (!data.success) {
+                throw new Error(data.error || 'SFT scan failed on the backend.');
+              }
+              state.sftResults = data.sft_results;
+              addLog('✅ SFT Analysis Complete', 'success');
+            } catch (error) {
+              addLog(`❌ SFT Scan error: ${error.message}`, 'error');
+            } finally {
+              state.isDetecting = false;
+              render(); // Re-render to finalize the state
+            }
+          };
+
+          const runDeepDiagnosis = async (candidate) => {
+            addLog(`🔍 Diagnosing candidate: ${candidate}`, 'info');
+            // This function is disabled as it relied on the JS simulator.
+            // A new backend endpoint /api/acqm/diagnose would be needed.
+            addLog(`Deep diagnosis is temporarily disabled in this version.`, 'warning');
+            return;
+          };
+
+          const runHeuristicSolver = async () => {
+            if (isHeuristicRunning) return;
+            isHeuristicRunning = true;
+            state.heuristicResults = [];
+            render(); // Update UI to show loading state
+            addLog('🧠 Calling Heuristic Solver...', 'info');
+
+            try {
+                const response = await fetch('/api/heuristic_solve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        // You can pass problem-specific data here if needed
+                        problem_type: 'generic_qubo',
+                        n_vars: 200 
+                    }),
+                });
+                if (!response.ok) {
+                    throw new Error(`Network response was not ok: ${response.statusText}`);
+                }
+                const data = await response.json();
+                state.heuristicResults = data.solutions;
+                addLog('✅ Heuristic Solver finished.', 'success');
+            } catch (error) {
+                addLog(`❌ Heuristic search fetch failed: ${error.message}`, 'error');
+            } finally {
+                isHeuristicRunning = false;
+                render(); // Re-render to show results or hide loading
+            }
+          };
+
+          const addLog = (message, type = 'info') => {
+            const timestamp = new Date().toLocaleTimeString();
+            state.log.push({ message, type, timestamp });
+            if (state.log.length > 100) { // Increased log buffer
+              state.log.shift();
+            }
+            updateLog();
+          };
+
+          const runSimulation = async () => {
+            if (!state.circuit.trim()) {
+              addLog('Error: No circuit loaded', 'error');
+              return;
+            }
+            state.isRunning = true;
+            state.isPaused = false;
+            stopRef = false;
+            state.progress = 0;
+            state.topPaths = [];
+            state.log = [];
+            state.discoveredPeak = null;
+            state.peakAnalysis = [];
+            
+            try {
+              addLog('🚀 Sending circuit to backend for simulation...', 'info');
+              updateResults(); // Show the "running" state
+              
+              const response = await fetch('/api/acqm/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ circuit: state.circuit }),
+              });
+
+              if (!response.body) {
+                  throw new Error("Streaming body not available.");
+              }
+
+              const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+
+              while (true) {
+                  const { value, done } = await reader.read();
+                  if (done) {
+                      addLog('✅ Simulation stream finished.', 'success');
+                      break;
+                  }
+                  
+                  // Process potentially multiple events in one chunk
+                  const lines = value.split('\n\n');
+                  for (const line of lines) {
+                      if (line.startsWith('data: ')) {
+                          const eventData = JSON.parse(line.substring(6));
+                          if (eventData.type === 'progress') { 
+                              // --- Performance Optimization: Batch updates ---
+                              state.progress = eventData.progress;
+                              latestStats = { ...latestStats, ...eventData.stats };
+                              latestTopPaths = eventData.top_paths;
+
+                              if (!pendingUpdate) {
+                                  pendingUpdate = true;
+                                  requestAnimationFrame(() => {
+                                      updateStats(latestStats);
+                                      updateTopPaths(latestTopPaths);
+                                      updateProgress(state.progress);
+                                      pendingUpdate = false;
+                                  });
+                              }
+                              // --- End of optimization ---
+                          } else if (eventData.type === 'error') {
+                              throw new Error(eventData.message);
+                          }
+                      }
+                  }
+              }
+
+            } catch (error) {
+              addLog(`❌ Simulation error: ${error.message}`, 'error');
+            } finally {
+                state.isRunning = false;
+                state.progress = 0; // Reset progress bar for next run
+                // Final render to show the peak result
+                if (state.topPaths.length > 0) {
+                    state.discoveredPeak = state.topPaths[0];
+                }
+                updateResults();
+                updateRunButtons();
+                updateTabContent(); // Re-render detect tab to enable SFT button
+            }
+          };
+
+          const handleGeminiSubmit = async () => {
+            if (!state.geminiInput.trim()) return;
+            state.isGeminiLoading = true;
+            state.geminiResponse = '...';
+            render();
+
+            const ai = new GoogleGenerativeAI(state.apiKey);
+
+            try {
+              if (state.geminiMode === 'edit') {
+                const model = ai.getGenerativeModel({ model: "gemini-1.5-flash"});
+                const prompt = `
+                You are an expert Quantum Computing Engineer and QASM 2.0 specialist.
+                Current Circuit (may be empty):
+                ${state.circuit}
+                User Instruction:
+                ${state.geminiInput}
+                Task:
+                Generate or modify the OpenQASM 2.0 code based strictly on the user instruction.
+                - If the user asks to create a specific state (e.g., Bell state, GHZ), generate the complete QASM.
+                - If modifying, preserve existing logic unless told otherwise.
+                - Ensure valid QASM 2.0 syntax.
+                - return ONLY the QASM code. Do not wrap in markdown code blocks. Do not add explanations.
+                `;
+                const result = await model.generateContent(prompt);
+                const response = await result.response;
+                let code = response.text();
+                
+                if (code.startsWith('```qasm')) {
+                  code = code.replace(/^```qasm/, '').replace(/```$/, '');
+                } else if (code.startsWith('```')) {
+                  code = code.replace(/^```/, '').replace(/```$/, '');
+                }
+
+                state.circuit = code.trim();
+                state.geminiResponse = "Circuit updated successfully based on your instructions.";
+                addLog("✨ Circuit updated by Gemini", "success");
+                setTimeout(() => {
+                    state.showGeminiModal = false;
+                    render();
+                }, 2000);
+              } else {
+                const model = ai.getGenerativeModel({ model: "gemini-1.5-flash"});
+                let context = "";
+                if (state.discoveredPeak) {
+                    context = `Circuit Gates: ${state.circuit.substring(0, 1000)}... 
+                    Simulation Results: Found peak ${state.discoveredPeak.bitstring} with probability ${state.discoveredPeak.probability}. 
+                    Interference Events: ${state.interferenceStats.interferenceEvents}.
+                    Constructive: ${state.interferenceStats.constructive}, Destructive: ${state.interferenceStats.destructive}.`;
+                } else {
+                    context = `Circuit Code: ${state.circuit.substring(0, 2000)}...`;
+                }
+                const prompt = `
+                You are a Quantum Computing Professor.
+                Context (Circuit Code or Simulation Results):
+                ${context}
+                User Question/Request:
+                ${state.geminiInput}
+                Provide a concise, insightful explanation. Focus on quantum interference, gate logic, and probability amplitudes.
+                `;
+                const result = await model.generateContent(prompt);
+                const response = await result.response;
+                state.geminiResponse = response.text();
+              }
+            } catch (e) {
+              state.geminiResponse = "Error processing request. Please check your API key and try again. " + e.message;
+            } finally {
+              state.isGeminiLoading = false;
+              render();
+            }
+          };
+          
+          function initialRender() {
+            const root = document.getElementById('root');
+            root.innerHTML = `
+              <div class="w-full min-h-screen bg-gray-950 text-gray-100 p-4 font-sans selection:bg-blue-500/30">
+                <div class="max-w-7xl mx-auto">
+                    <div class="mb-4">
+                        <label for="apiKey" class="block text-sm font-medium text-gray-400">Gemini API Key</label>
+                        <input type="password" id="apiKey" class="mt-1 block w-full bg-gray-800 border border-gray-700 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm" placeholder="Enter your Gemini API Key" value="${state.apiKey}">
+                    </div>
+
+                  <div class="mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div>
+                      <h1 class="text-4xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent flex items-center gap-2">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M5 12V4H3a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-5"/><path d="M12 12h7V5h-7Z"/><path d="M19 12v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5"/><path d="M12 12V9"/><path d="m9 9 3-3 3 3"/></svg> ACQM Simulator
+                      </h1>
+                      <p class="text-gray-400 text-sm mt-1">Quantum Circuit Simulator with Gemini Intelligence</p>
+                    </div>
+                    <div class="flex gap-2">
+                      <button id="askGeminiBtn" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg hover:from-purple-700 hover:to-indigo-700 transition-all font-medium text-sm shadow-lg shadow-purple-900/20">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/><path d="m19 3-4 4"/><path d="m5 17 4-4"/><path d="m12 22 4-4"/><path d="M8 2l4 4"/><path d="M12 2v20"/></svg> Ask Gemini
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-4 space-y-6">
+                      <div class="bg-gray-900/50 backdrop-blur-sm rounded-xl border border-gray-800 p-1 flex flex-col h-[600px]">
+                        <div class="flex border-b border-gray-800">
+                          <button id="codeTabBtn" class="flex-1 p-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+                              <div class="w-2 h-2 rounded-full bg-blue-500"></div> Code
+                          </button>
+                          <button id="trainTabBtn" class="flex-1 p-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Train
+                          </button>
+                          <button id="detectTabBtn" class="flex-1 p-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12L12 22"/><path d="M12 12L22 17"/><path d="M12 12L2 17"/><path d="M12 12L12 2"/><path d="M12 12L22 7"/><path d="M12 12L2 7"/><circle cx="12" cy="12" r="2"/></svg> Detect
+                          </button>
+                          <button id="heuristicTabBtn" class="flex-1 p-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg> 💡 Solver
+                          </button>
+                        </div>
+                        <div id="tabContent" class="flex-1 p-4 overflow-hidden flex flex-col">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="lg:col-span-8 space-y-6">
+                        <div class="bg-gray-900 rounded-xl border border-gray-800 min-h-[300px] flex flex-col relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-full h-1 bg-gray-800">
+                                <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div id="resultsContent" class="flex-1 p-8 flex flex-col items-center justify-center text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="bg-gray-900/50 border border-gray-800 rounded-xl p-4 h-64 overflow-hidden flex flex-col">
+                                <h3 class="text-sm font-bold text-gray-400 mb-3 flex items-center justify-between">
+                                    <span>Top Configurations</span>
+                                    <span class="text-xs font-normal text-gray-600">Sorted by probability</span>
+                                </h3>
+                                <div id="topPaths" class="overflow-y-auto flex-1 pr-2 space-y-2">
+                                </div>
+                            </div>
+                            <div class="bg-gray-900/50 border border-gray-800 rounded-xl p-4 h-64 overflow-hidden flex flex-col">
+                                <h3 class="text-sm font-bold text-gray-400 mb-3">System Log</h3>
+                                <div id="log" class="overflow-y-auto flex-1 font-mono text-xs space-y-1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                  </div>
+                  
+                  <div id="geminiModalContainer"></div>
+
+                </div>
+              </div>
+            `;
+            
+            // Add event listeners
+            document.getElementById('apiKey').addEventListener('change', (e) => {
+                state.apiKey = e.target.value;
+            });
+
+            document.getElementById('askGeminiBtn').addEventListener('click', () => {
+                state.geminiMode = 'analyze';
+                state.geminiInput = 'Explain the potential purpose of this circuit.';
+                state.geminiResponse = '';
+                state.showGeminiModal = true;
+                render();
+            });
+
+            document.getElementById('codeTabBtn').addEventListener('click', () => {
+                state.activeTab = 'code';
+                updateTabs();
+                updateTabContent();
+            });
+
+            document.getElementById('trainTabBtn').addEventListener('click', () => {
+                state.activeTab = 'train';
+                updateTabs();
+                updateTabContent();
+            });
+            
+            document.getElementById('detectTabBtn').addEventListener('click', () => {
+                state.activeTab = 'detect';
+                updateTabs();
+                updateTabContent();
+            });
+
+            document.getElementById('heuristicTabBtn').addEventListener('click', () => {
+                state.activeTab = 'heuristic';
+                updateTabs();
+                updateTabContent();
+            });
+          }
+
+          function updateSFTResults() {
+            const sftResultsEl = document.getElementById('sftResults');
+            if (!sftResultsEl) return;
+
+            if (state.sftResults.length === 0) {
+                sftResultsEl.innerHTML = `
+                    <div class="text-center text-gray-500 py-10 flex flex-col items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-10 h-10 mb-2 opacity-20"><path d="M12 12L12 22"/><path d="M12 12L22 17"/><path d="M12 12L2 17"/><path d="M12 12L12 2"/><path d="M12 12L22 7"/><path d="M12 12L2 7"/><circle cx="12" cy="12" r="2"/></svg>
+                        <p>No detection results</p>
+                        <p class="text-xs opacity-50">Run simulation first, then scan</p>
+                    </div>
+                `;
+            } else {
+                sftResultsEl.innerHTML = state.sftResults.map((res, i) => `
+                    <div class="bg-gray-950 p-3 rounded-lg border ${i === 0 ? 'border-emerald-500/50' : 'border-gray-800'} hover:bg-gray-900 transition-colors group">
+                        <div class="flex justify-between items-start">
+                            <div class="flex items-center gap-2">
+                                <div class="font-mono text-emerald-400 text-sm break-all">${res.config}</div>
+                                <span class="text-[9px] bg-gray-800 px-1.5 py-0.5 rounded-full text-gray-400">${res.pathCount} paths</span>
+                            </div>
+                            <div class="text-right flex items-center gap-1.5">
+                                ${i === 0 ? `
+                                <button data-config="${res.config}" class="copy-btn p-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded transition-colors" title="Copy Bitstring">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                </button>
+                                ` : ''}
+                                <button data-config="${res.config}" class="deep-diagnosis-btn p-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded transition-colors opacity-50 cursor-not-allowed" title="Deep Diagnosis (Disabled)">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-50"><path d="M21.1 19.9l-3.4-3.4"/><path d="M18 12a6 6 0 11-12 0 6 6 0 0112 0z"/><path d="M12 6v6h6"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                            <div class="flex justify-between"><span class="text-gray-500">SFT Score:</span> <span class="font-mono text-white">${res.sftScore.toFixed(4)}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Coherence:</span> <span class="font-mono ${res.coherence > 0.9 ? 'text-emerald-400' : 'text-white'}">${res.coherence.toFixed(3)}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Probability:</span> <span class="font-mono text-white">${parseFloat(res.probability).toExponential(2)}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Alignment:</span> <span class="font-mono text-white">${res.alignmentScore.toFixed(3)}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Amplification:</span> <span class="font-mono text-white">${parseFloat(res.relativeToRandom || '0').toExponential(1)}x</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Avg. Residual:</span> <span class="font-mono text-white">${res.avgGradientResidual.toExponential(2)}</span></div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            document.querySelectorAll('.deep-diagnosis-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    runDeepDiagnosis(e.currentTarget.dataset.config);
+                });
+            });
+            document.querySelectorAll('.copy-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const config = e.currentTarget.dataset.config;
+                    navigator.clipboard.writeText(config).then(() => {
+                        addLog(`Copied: ${config.substring(0,12)}...`, 'success');
+                    });
+                });
+            });
+          }
+
+          function updateTabContent() {
+             const tabContent = document.getElementById('tabContent');
+            if (state.activeTab === 'code') {
+                tabContent.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                         <div class="text-xs text-gray-400">OpenQASM 2.0</div>
+                         <button id="aiEditBtn" class="text-xs flex items-center gap-1 text-purple-400 hover:text-purple-300 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/><path d="m19 3-4 4"/><path d="m5 17 4-4"/><path d="m12 22 4-4"/><path d="M8 2l4 4"/><path d="M12 2v20"/></svg> AI Edit
+                         </button>
+                    </div>
+                    <textarea
+                        id="circuit"
+                        class="flex-1 w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-xs font-mono text-gray-300 focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/50 outline-none transition-all resize-none mb-4"
+                        placeholder="Paste OpenQASM 2.0 code here..."
+                        spellcheck="false"
+                    >${state.circuit}</textarea>
+                    
+                    <div class="grid grid-cols-2 gap-2 mb-4">
+                        <button id="loadExampleBtn" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium transition-colors">
+                            Load Example
+                        </button>
+                        <label class="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium transition-colors text-center cursor-pointer">
+                            Upload .qasm
+                            <input type="file" id="fileUpload" accept=".qasm,.txt" class="hidden" />
+                        </label>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button
+                            id="runBtn" class="flex-1 py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all">
+                        </button>
+                        
+                        <button
+                            id="debugBtn"
+                            class="w-12 bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center justify-center text-gray-400 hover:text-white transition-all"
+                            title="Debug Parsing"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2"/><path d="M12 14v8"/><path d="M8 11h8"/><path d="m10 18 2 2 2-2"/><path d="M10 22h4"/><path d="m18 14-3-3-3 3"/><path d="m6 14 3-3 3 3"/></svg>
+                        </button>
+
+                        <button
+                            id="resetBtn"
+                            class="w-12 bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center justify-center text-gray-400 hover:text-white transition-all"
+                            title="Reset"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v6h6"/><path d="M21 12A9 9 0 0 0 6 5.3L3 8"/><path d="M21 22v-6h-6"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/></svg>
+                        </button>
+                    </div>
+                `;
+                document.getElementById('circuit').addEventListener('change', (e) => state.circuit = e.target.value);
+                document.getElementById('aiEditBtn').addEventListener('click', () => {
+                    state.geminiMode = 'edit';
+                    state.geminiInput = 'Create a 3-qubit GHZ state circuit';
+                    state.geminiResponse = '';
+                    state.showGeminiModal = true;
+                    render();
+                });
+                document.getElementById('loadExampleBtn').addEventListener('click', () => {
+                    state.circuit = `OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[4];\nu(1.57,0,0) q[0];\nu(1.57,0,0) q[1];\nrzz(3.14159) q[0],q[1];\nu(1.57,0,0) q[0];\nu(1.57,0,0) q[1];`;
+                    updateTabContent();
+                });
+                document.getElementById('fileUpload').addEventListener('change', (event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onload = (e) => {
+                        state.circuit = e.target?.result;
+                        addLog(`📁 Loaded circuit: ${file.name}`, 'success');
+                        updateTabContent();
+                      };
+                      reader.readAsText(file);
+                    }
+                });
+                document.getElementById('runBtn').addEventListener('click', runSimulation);
+
+            } else if (state.activeTab === 'train') {
+                tabContent.innerHTML = `Train tab is not implemented in this version.`;
+            } else if (state.activeTab === 'detect') {
+                 tabContent.innerHTML = `
+                    <div class="flex flex-col h-full space-y-4">
+                        <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-800 text-xs text-gray-400">
+                           The SFT Detective analyzes candidates using phase coherence, path counts, and RZZ alignment to find hidden quantum peaks.
+                        </div>
+                        
+                        <div id="sftResults" class="flex-1 overflow-y-auto space-y-2 pr-1">
+                            <!-- SFT results will be rendered here -->
+                        </div>
+
+                        <button
+                            id="runSFTScanBtn"
+                            class="w-full py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all"
+                        >
+                        </button>
+                    </div>
+                `;
+                document.getElementById('runSFTScanBtn').addEventListener('click', runSFTScan);
+                updateSFTResults();
+                updateRunButtons(); // Add this call to update the SFT button state
+            } else if (state.activeTab === 'heuristic') {
+                tabContent.innerHTML = `
+                    <div id="ai-physics-solver-section" class="flex flex-col h-full space-y-4">
+                        <div class="bg-gray-900/50 p-3 rounded-lg border border-gray-800 text-xs text-gray-400">
+                           The 💡 Heuristic Solver uses quantum-inspired techniques to find optimal solutions for complex QUBO problems directly on classical hardware.
+                        </div>
+                        
+                        <div id="heuristicResults" class="flex-1 overflow-y-auto space-y-2 pr-1">
+                           <!-- Heuristic results will be rendered here -->
+                        </div>
+
+                        <button
+                            id="runHeuristicSolverBtn"
+                            class="w-full py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white shadow-lg shadow-blue-900/20"
+                        >
+                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                           Find Optimal Solution
+                        </button>
+                    </div>
+                `;
+                document.getElementById('runHeuristicSolverBtn').addEventListener('click', runHeuristicSolver);
+                // We need a function to render heuristic results
+                updateHeuristicResults();
+            }
+          }
+
+          function updateTabs() {
+            const tabs = ['code', 'train', 'detect', 'heuristic'];
+            const colors = { code: 'blue', train: 'purple', detect: 'emerald', heuristic: 'blue' };
+            tabs.forEach(tab => {
+                const btn = document.getElementById(`${tab}TabBtn`);
+                if (btn) {
+                    if (state.activeTab === tab) {
+                        btn.className = `flex-1 p-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors text-${colors[tab]}-400 border-b-2 border-${colors[tab]}-400 bg-${colors[tab]}-500/5`;
+                    } else {
+                        btn.className = 'flex-1 p-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors text-gray-400 hover:text-gray-200';
+                    }
+                }
+            });
+          }
+
+          function updateHeuristicResults() {
+            const resultsEl = document.getElementById('heuristicResults');
+            if (!resultsEl) return;
+
+            if (isHeuristicRunning) {
+                resultsEl.innerHTML = `<div class="text-center text-gray-500 py-10">Searching for solutions...</div>`;
+                return;
+            }
+
+            if (state.heuristicResults.length === 0) {
+                resultsEl.innerHTML = `<div class="text-center text-gray-500 py-10">No solutions found. Run the solver.</div>`;
+            } else {
+                resultsEl.innerHTML = state.heuristicResults.map(res => `
+                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
+                        <div class="flex justify-between items-center">
+                            <div class="font-mono text-sm text-blue-400 break-all">${res.solution.substring(0, 40)}...</div>
+                            <div class="text-xs text-gray-400">
+                                Energy: <span class="font-bold text-white">${res.energy.toFixed(4)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+          }
+
+          function updateResults() {
+            const resultsContent = document.getElementById('resultsContent');
+            if (!resultsContent) return;
+
+            if(state.discoveredPeak) {
+                resultsContent.innerHTML = `
+                    <div class="flex-1 p-8 flex flex-col items-center justify-center text-center">
+                        <div class="w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center mb-6 animate-pulse">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-400"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </div>
+                        <h2 class="text-3xl font-bold text-white mb-2">Peak Discovered</h2>
+                        <div class="text-5xl font-mono font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 mb-6 tracking-wider break-all">
+                            ${state.discoveredPeak.bitstring}
+                        </div>
+                        <div class="flex gap-8 text-sm items-center">
+                            <div>
+                                <div class="text-gray-500 mb-1">Probability</div>
+                                <div class="text-xl font-mono text-emerald-400">${state.discoveredPeak.probability.toExponential(4)}</div>
+                            </div>
+                            <div>
+                                <div class="text-gray-500 mb-1">Amplification</div>
+                                <div class="text-xl font-mono text-yellow-400">
+                                    ${state.discoveredPeak.relativeToRandom || 'N/A'}
+                                </div>
+                            </div>
+                        </div>
+                        <button 
+                           id="explainPeakBtn"
+                           class="mt-8 flex items-center gap-2 text-sm text-purple-400 hover:text-purple-300 transition-colors"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/><path d="m19 3-4 4"/><path d="m5 17 4-4"/><path d="m12 22 4-4"/><path d="M8 2l4 4"/><path d="M12 2v20"/></svg> Ask Gemini to explain this result
+                        </button>
+                    </div>
+                `;
+                document.getElementById('explainPeakBtn').addEventListener('click', () => {
+                    state.geminiMode = 'analyze';
+                    state.geminiInput = `Why did the circuit converge on ${state.discoveredPeak.bitstring}? Analyze the interference patterns.`;
+                    state.geminiResponse = '';
+                    state.showGeminiModal = true; // This will trigger the main render function
+                    render();
+                });
+            } else {
+                resultsContent.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center text-gray-600 p-8">
+                        ${state.isRunning || state.isTraining || state.isDetecting ? `
+                             <div class="flex flex-col items-center gap-4">
+                                <div class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                                ${state.isTraining ? `
+                                    <p class="animate-pulse text-purple-400 font-medium">Training Circuit Parameters...</p>
+                                    <p class="text-xs text-gray-500">Optimizing gate angles for target ${state.trainingTarget}</p>
+                                ` : state.isDetecting ? `
+                                    <p class="animate-pulse text-emerald-400 font-medium">Running SFT Detection...</p>
+                                    <p class="text-xs text-gray-500">Analyzing RZZ alignment and phase variance</p>
+                                ` : `
+                                    <p class="animate-pulse">Simulating Quantum Interference...</p>
+                                    <p id="statsText" class="text-xs text-gray-500">Processing gates...</p>
+                                `}
+                             </div>
+                        ` : `
+                             <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-12 h-12 mb-4 opacity-20"><path d="M5 12V4H3a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-5"/><path d="M12 12h7V5h-7Z"/><path d="M19 12v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5"/><path d="M12 12V9"/><path d="m9 9 3-3 3 3"/></svg>
+                             <p>Run simulation to see results</p>
+                        `}
+                    </div>
+                `;
+            }
+          }
+
+          function updateStats(stats) {
+            const statsEl = document.getElementById('statsText');
+            if (statsEl) {
+                statsEl.textContent = `Processing ${stats.processedGates.toLocaleString()} / ${stats.totalGates.toLocaleString()} gates`;
+            }
+          }
+
+          function updateProgress(progress) {
+            const bar = document.getElementById('progressBar');
+            if (bar) bar.style.width = `${progress}%`;
+          }
+
+          function updateTopPaths(topPaths) {
+            state.topPaths = topPaths; // Update the main state
+            const topPathsEl = document.getElementById('topPaths');
+            if (!topPathsEl) return;
+
+            if(topPaths.length > 0) {
+                topPathsEl.innerHTML = topPaths.map((path, i) => `
+                    <div class="flex items-center justify-between p-2 rounded bg-gray-950/50 border border-gray-800/50 text-xs">
+                        <div class="flex items-center gap-3">
+                            <span class="w-5 h-5 flex items-center justify-center rounded text-[10px] font-bold ${i===0 ? 'bg-yellow-500/20 text-yellow-500' : 'bg-gray-800 text-gray-500'}">#${path.rank}</span>
+                            <span class="font-mono text-gray-300 break-all">${path.config.length > 20 ? path.config.substring(0, 8) + '...' + path.config.substring(path.config.length - 8) : path.config}</span>
+                        </div>
+                        <div class="flex gap-2">
+                             <span title="Coherence" class="font-mono text-gray-500">${path.coherence} C</span>
+                             <span title="Path Count" class="font-mono text-gray-500">${path.pathCount} P</span>
+                             <span class="font-mono text-blue-400">${path.percentage}%</span>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                topPathsEl.innerHTML = `<div class="text-center text-gray-600 text-xs mt-10">No data available</div>`;
+            }
+          }
+
+          function updateLog() {
+            const logEl = document.getElementById('log');
+            if (!logEl) return;
+
+            if(state.log.length > 0) {
+                logEl.innerHTML = state.log.map(entry => `
+                    <div class="${entry.type === 'error' ? 'text-red-400' : entry.type === 'warning' ? 'text-yellow-400' : entry.type === 'success' ? 'text-emerald-400' : 'text-gray-500'}">
+                        <span class="opacity-50">[${entry.timestamp}]</span> ${entry.message}
+                    </div>
+                `).join('');
+                logEl.scrollTop = logEl.scrollHeight; // Auto-scroll
+            } else {
+                logEl.innerHTML = `<div class="text-center text-gray-600 mt-10">System ready...</div>`;
+            }
+          }
+
+          function updateRunButtons() {
+            const runBtn = document.getElementById('runBtn');
+            if (runBtn) {
+                runBtn.disabled = state.isRunning || state.isTraining;
+                if (state.isRunning) {
+                    runBtn.className = 'flex-1 py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all bg-gray-800 text-gray-500 cursor-not-allowed';
+                    runBtn.innerHTML = `<span class="animate-pulse">Simulating...</span>`;
+                } else {
+                    runBtn.className = 'flex-1 py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-900/20';
+                    runBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Run`;
+                }
+            }
+            const sftScanBtn = document.getElementById('runSFTScanBtn');
+            if (sftScanBtn) {
+                sftScanBtn.disabled = state.isDetecting || state.topPaths.length === 0;
+                if (state.isDetecting) {
+                    sftScanBtn.className = 'w-full py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all bg-gray-800 text-gray-500';
+                    sftScanBtn.innerHTML = `<div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></div> Scanning...`;
+                } else if (state.topPaths.length === 0) {
+                    sftScanBtn.className = 'w-full py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all bg-gray-800 text-gray-500';
+                    sftScanBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg> Run SFT Detective`;
+                } else {
+                    sftScanBtn.className = 'w-full py-3 rounded-lg flex items-center justify-center font-bold text-sm transition-all bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-lg shadow-emerald-900/20';
+                    sftScanBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg> Run SFT Detective`;
+                }
+            }
+          }
+
+          function render() {
+            // This function is now only for major state changes like showing a modal.
+            // Most updates are handled by specific update functions.
+            const modalContainer = document.getElementById('geminiModalContainer');
+            if (!modalContainer) return;
+
+            if (state.showGeminiModal) {
+                modalContainer.innerHTML = `
+                  <div id="geminiModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div class="bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl max-w-2xl w-full flex flex-col max-h-[80vh]">
+                      <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-900 rounded-t-2xl">
+                        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-purple-400"><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/><path d="m19 3-4 4"/><path d="m5 17 4-4"/><path d="m12 22 4-4"/><path d="M8 2l4 4"/><path d="M12 2v20"/></svg> 
+                          ${state.geminiMode === 'edit' ? 'Generate / Edit Circuit' : 'Analyze & Explain'}
+                        </h3>
+                        <button id="closeGeminiModalBtn" class="text-gray-400 hover:text-white"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+                      </div>
+                      
+                      <div class="flex-1 overflow-y-auto p-6 space-y-4">
+                         <div class="prose prose-invert max-w-none">
+                            <div id="geminiResponse" class="bg-gray-800/50 p-4 rounded-xl border border-gray-700 text-gray-200 text-sm leading-relaxed whitespace-pre-wrap min-h-[100px]">
+                                ${state.geminiResponse || `
+                                    <div class="flex flex-col items-center justify-center py-10 text-gray-500">
+                                        <div class="w-16 h-16 rounded-full bg-purple-500/10 flex items-center justify-center mb-4">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-purple-400/50"><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/><path d="m19 3-4 4"/><path d="m5 17 4-4"/><path d="m12 22 4-4"/><path d="M8 2l4 4"/><path d="M12 2v20"/></svg>
+                                        </div>
+                                        <p>${state.geminiMode === 'edit' ? 'Describe the quantum circuit you want to create.' : 'Ask a question about your simulation results.'}</p>
+                                    </div>
+                                `}
+                            </div>
+                         </div>
+                      </div>
+
+                      <div class="p-4 border-t border-gray-800 bg-gray-900 rounded-b-2xl">
+                        <div class="relative">
+                            <input 
+                                type="text" 
+                                id="geminiInput"
+                                value="${state.geminiInput}"
+                                placeholder="${state.geminiMode === 'edit' ? 'e.g., Create a Bell state using H and CX gates...' : 'e.g., Why is there destructive interference?'}"
+                                class="w-full bg-gray-950 border border-gray-700 rounded-xl pl-4 pr-12 py-4 text-sm focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none"
+                            />
+                            <button 
+                                id="geminiSubmitBtn"
+                                class="absolute right-2 top-2 bottom-2 aspect-square bg-purple-600 hover:bg-purple-500 rounded-lg flex items-center justify-center text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                            </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+
+                document.getElementById('closeGeminiModalBtn').addEventListener('click', () => {
+                    state.showGeminiModal = false;
+                    render();
+                });
+                document.getElementById('geminiInput').addEventListener('input', (e) => {
+                    state.geminiInput = e.target.value;
+                    updateGeminiSubmitButton();
+                });
+                document.getElementById('geminiSubmitBtn').addEventListener('click', handleGeminiSubmit);
+                updateGeminiSubmitButton();
+
+            } else {
+                modalContainer.innerHTML = '';
+            }
+          }
+
+          function updateGeminiSubmitButton() {
+            const btn = document.getElementById('geminiSubmitBtn');
+            if (!btn) return;
+            btn.disabled = state.isGeminiLoading || !state.geminiInput.trim();
+            if (state.isGeminiLoading) {
+                btn.innerHTML = `<div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>`;
+            } else {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+            }
+          }
+
+          // --- Initial Setup ---
+          initialRender();
+          updateTabs();
+          updateTabContent();
+          updateResults();
+          updateTopPaths(state.topPaths);
+          updateLog();
+          updateRunButtons();
+        }
+
+        App();
+
+    </script>
+</body>
+</html>

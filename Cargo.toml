@@ -20,3 +20,4 @@ serde_json = "1.0"
 rand = "0.8"
 regex = "1.7"
 meval = "0.2"
+qured-opt = { path = "qured-opt" }
